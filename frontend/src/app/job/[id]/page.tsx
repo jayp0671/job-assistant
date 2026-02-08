@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { getJob, patchJob, generateAnswer } from "@/lib/api";
+import { useParams, useRouter } from "next/navigation";
+import { getJob, patchJob, generateAnswer, deleteJob } from "@/lib/api";
 
 const STATUSES = [
   "NOT_STARTED",
@@ -29,13 +29,16 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
 export default function JobDetailPage() {
   const params = useParams<{ id: string }>();
   const jobId = Number(params.id);
+  const router = useRouter();
 
   const [job, setJob] = useState<any>(null);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Tailored answers state (MUST be inside component)
+  // Tailored answers state
   const [answerLoading, setAnswerLoading] = useState(false);
+  const [answerActiveQ, setAnswerActiveQ] = useState<string | null>(null);
   const [answerObj, setAnswerObj] = useState<any>(null);
   const [answerDraft, setAnswerDraft] = useState("");
 
@@ -72,20 +75,38 @@ export default function JobDetailPage() {
     }
   };
 
+  const onDelete = async () => {
+    if (!confirm("Delete this job? This cannot be undone.")) return;
+
+    setDeleting(true);
+    setError(null);
+    try {
+      await deleteJob(jobId);
+      router.push("/dashboard");
+    } catch (e: any) {
+      setError(e?.message ?? "Delete failed");
+      setDeleting(false);
+    }
+  };
+
   const ask = async (q: string) => {
     setAnswerLoading(true);
+    setAnswerActiveQ(q);
     setError(null);
+
     try {
       const out = await generateAnswer(jobId, q);
       setAnswerObj(out);
       setAnswerDraft(out?.answer ?? "");
-      // backend appends to notes automatically, but we still let user save edited version too
+
+      // Backend may append to notes automatically; re-fetch to show latest
       const j = await getJob(jobId);
       setJob(j);
     } catch (e: any) {
       setError(e?.message ?? "Failed to generate answer");
     } finally {
       setAnswerLoading(false);
+      setAnswerActiveQ(null);
     }
   };
 
@@ -103,10 +124,17 @@ export default function JobDetailPage() {
     );
   }
 
+  const QUESTIONS = [
+    "Why are you a good fit for this role?",
+    "What is your biggest strength?",
+    "Tell me about yourself.",
+  ];
+
   return (
     <div className="min-h-screen bg-[#0b0b0b] text-white p-8">
       <div className="max-w-5xl mx-auto space-y-6">
-        <div className="flex items-center justify-between gap-3">
+        {/* Header */}
+        <div className="flex items-start justify-between gap-3">
           <div>
             <div className="text-white/60 text-sm">Application Tracker</div>
             <h1 className="text-3xl font-semibold mt-1">
@@ -115,8 +143,19 @@ export default function JobDetailPage() {
                 {job.company ? `· ${job.company}` : ""}
               </span>
             </h1>
+            {job.job_url ? (
+              <a
+                href={job.job_url}
+                target="_blank"
+                rel="noreferrer"
+                className="text-sm text-white/60 underline underline-offset-4 hover:text-white/80"
+              >
+                Open job posting
+              </a>
+            ) : null}
           </div>
-          <div className="flex gap-2">
+
+          <div className="flex flex-wrap gap-2 justify-end">
             <Link
               href="/dashboard"
               className="px-5 py-2 rounded-full border border-white/20 hover:border-white/50"
@@ -127,8 +166,33 @@ export default function JobDetailPage() {
               href="/analyze"
               className="px-5 py-2 rounded-full border border-white/20 hover:border-white/50"
             >
-              New Analysis
+              Analyze
             </Link>
+            <Link
+              href="/autofill"
+              className="px-5 py-2 rounded-full border border-white/20 hover:border-white/50"
+            >
+              Autofill
+            </Link>
+            <Link
+              href="/onboarding"
+              className="px-5 py-2 rounded-full border border-white/20 hover:border-white/50"
+            >
+              Preferences
+            </Link>
+
+            <button
+              type="button"
+              onClick={onDelete}
+              disabled={deleting}
+              className={`px-5 py-2 rounded-full border transition ${
+                deleting
+                  ? "border-white/10 text-white/40"
+                  : "border-red-500/40 hover:border-red-500/70 text-red-200"
+              }`}
+            >
+              {deleting ? "Deleting…" : "Delete"}
+            </button>
           </div>
         </div>
 
@@ -138,6 +202,7 @@ export default function JobDetailPage() {
           </div>
         ) : null}
 
+        {/* Main grid */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
           <Card title="Job info">
             <div className="space-y-3">
@@ -216,20 +281,17 @@ export default function JobDetailPage() {
           </Card>
         </div>
 
+        {/* Tailored answers */}
         <Card title="Tailored answers (AI co-pilot)">
           <div className="flex flex-wrap gap-2">
-            {[
-              "Why are you a good fit for this role?",
-              "What is your biggest strength?",
-              "Tell me about yourself.",
-            ].map((q) => (
+            {QUESTIONS.map((q) => (
               <button
                 key={q}
                 onClick={() => ask(q)}
                 disabled={answerLoading}
                 className="px-4 py-2 rounded-full border border-white/20 hover:border-white/50 text-sm disabled:opacity-50"
               >
-                {answerLoading ? "Generating…" : q}
+                {answerLoading && answerActiveQ === q ? "Generating…" : q}
               </button>
             ))}
           </div>
@@ -271,6 +333,7 @@ export default function JobDetailPage() {
           )}
         </Card>
 
+        {/* Analysis */}
         <Card title="Analysis">
           {analysis ? (
             <div className="space-y-3">
@@ -308,6 +371,7 @@ export default function JobDetailPage() {
           )}
         </Card>
 
+        {/* JD */}
         <Card title="Job description">
           <pre className="text-xs text-white/80 whitespace-pre-wrap">{job.jd_text ?? "—"}</pre>
         </Card>

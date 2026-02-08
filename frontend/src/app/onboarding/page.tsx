@@ -1,7 +1,9 @@
 "use client";
 
 import { JSX, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+
 import WizardShell from "@/components/onboarding/WizardShell";
 import StepValues from "@/components/onboarding/StepValues";
 import StepRoles from "@/components/onboarding/StepRoles";
@@ -12,8 +14,10 @@ import StepIndustries from "@/components/onboarding/StepIndustries";
 import StepSkills from "@/components/onboarding/StepSkills";
 import StepSalary from "@/components/onboarding/StepSalary";
 import StepStatus from "@/components/onboarding/StepStatus";
+
 import { DEFAULT_PROFILE, UserProfile } from "@/components/onboarding/steps";
 import { getProfile, saveProfile } from "@/lib/api";
+import { Card, Button, Badge } from "@/components/ui";
 
 type Step = {
   title: string;
@@ -27,6 +31,8 @@ export default function OnboardingPage() {
   const [profile, setProfile] = useState<UserProfile>(DEFAULT_PROFILE);
   const [stepIndex, setStepIndex] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
   const totalSteps = 9;
 
   useEffect(() => {
@@ -34,7 +40,7 @@ export default function OnboardingPage() {
       try {
         const res = await getProfile();
         if (res?.data) setProfile(res.data);
-      } catch (e) {
+      } catch {
         // ignore; first time user
       } finally {
         setLoading(false);
@@ -111,36 +117,94 @@ export default function OnboardingPage() {
   };
 
   const onNext = async () => {
-    // Save every step (feels “agentic”, like progress is remembered)
-    await saveProfile(profile);
+    setSaving(true);
+    try {
+      // Save every step (agentic progress)
+      await saveProfile(profile);
 
-    if (stepIndex === steps.length - 1) {
-      router.push("/dashboard");
-    } else {
-      setStepIndex((s) => s + 1);
+      if (stepIndex === steps.length - 1) {
+        router.push("/dashboard");
+      } else {
+        setStepIndex((s) => s + 1);
+      }
+    } finally {
+      setSaving(false);
     }
   };
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0b0b0b] text-white flex items-center justify-center">
-        Loading…
+      <div className="min-h-[70vh] flex items-center justify-center">
+        <Card className="p-8">
+          <div className="text-white/80 font-medium">Loading preferences…</div>
+          <div className="text-white/60 text-sm mt-1">
+            Pulling your saved profile.
+          </div>
+        </Card>
       </div>
     );
   }
 
   return (
-    <WizardShell
-      title={step.title}
-      subtitle={step.subtitle}
-      step={stepIndex + 1}
-      totalSteps={totalSteps}
-      canNext={canNext}
-      onBack={onBack}
-      onNext={onNext}
-      nextLabel={stepIndex === steps.length - 1 ? "Finish" : "Continue"}
-    >
-      {step.render(profile, setProfile)}
-    </WizardShell>
+    <main className="mx-auto max-w-6xl px-6 py-10">
+      {/* Premium header wrapper for wizard */}
+      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div>
+          <p className="text-white/60 text-sm">AI-Powered Job Assistant</p>
+          <h1 className="text-3xl font-semibold tracking-tight">
+            Preferences Wizard
+          </h1>
+          <p className="text-white/60 mt-2">
+            Set your goals once. We’ll tailor everything around it.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/dashboard">
+            <Button variant="ghost">← Back to Dashboard</Button>
+          </Link>
+
+          <Badge className="bg-white/5 text-white/70">
+            Step {stepIndex + 1} / {totalSteps}
+          </Badge>
+
+          <Button
+            variant="secondary"
+            disabled={saving}
+            onClick={async () => {
+              setSaving(true);
+              try {
+                await saveProfile(profile);
+              } finally {
+                setSaving(false);
+              }
+            }}
+          >
+            {saving ? "Saving…" : "Save"}
+          </Button>
+        </div>
+      </div>
+
+      {/* Wizard container in a glass card */}
+      <Card className="mt-6 p-2 md:p-3">
+        <WizardShell
+          title={step.title}
+          subtitle={step.subtitle}
+          step={stepIndex + 1}
+          totalSteps={totalSteps}
+          canNext={canNext && !saving}
+          onBack={onBack}
+          onNext={onNext}
+          nextLabel={stepIndex === steps.length - 1 ? "Finish" : "Continue"}
+        >
+          {step.render(profile, setProfile)}
+        </WizardShell>
+      </Card>
+
+      {/* Subtle footer helper */}
+      <div className="mt-4 text-white/45 text-sm">
+        Tip: Your progress is saved each step, so you can bounce anytime.
+      </div>
+    </main>
   );
 }

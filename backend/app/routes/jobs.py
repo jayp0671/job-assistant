@@ -1,16 +1,16 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from typing import Optional
+from typing import Optional, Generator
 
 from app.db.database import SessionLocal, Base, engine
-from app.db.crud import create_job, list_jobs, get_job, patch_job
+from app.db.crud import create_job, list_jobs, get_job, patch_job, delete_job
 
 Base.metadata.create_all(bind=engine)
 
 router = APIRouter()
 
-def get_db():
+def get_db() -> Generator[Session, None, None]:
     db = SessionLocal()
     try:
         yield db
@@ -46,6 +46,7 @@ def get_jobs(db: Session = Depends(get_db)):
             "job_url": r.job_url,
             "status": r.status,
             "created_at": r.created_at.isoformat() if r.created_at else None,
+            "updated_at": r.updated_at.isoformat() if r.updated_at else None,
         }
         for r in rows
     ]
@@ -79,5 +80,12 @@ def update_job(job_id: int, payload: JobPatch, db: Session = Depends(get_db)):
     updates = payload.model_dump(exclude_unset=True)
     r = patch_job(db, job_id, updates)
     if not r:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return {"ok": True}
+
+@router.delete("/{job_id}")
+def remove_job(job_id: int, db: Session = Depends(get_db)):
+    ok = delete_job(db, job_id)
+    if not ok:
         raise HTTPException(status_code=404, detail="Job not found")
     return {"ok": True}

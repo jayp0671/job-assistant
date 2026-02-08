@@ -42,6 +42,14 @@ def list_jobs(db: Session):
 def get_job(db: Session, job_id: int):
     return db.query(Job).filter(Job.id == job_id).first()
 
+def delete_job(db: Session, job_id: int) -> bool:
+    row = get_job(db, job_id)
+    if not row:
+        return False
+    db.delete(row)
+    db.commit()
+    return True
+
 def patch_job(db: Session, job_id: int, updates: dict):
     row = get_job(db, job_id)
     if not row:

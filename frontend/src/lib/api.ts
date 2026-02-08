@@ -48,6 +48,35 @@ export async function listJobs() {
   return r.json();
 }
 
+export async function fitReport(payload: {
+  resume_text: string;
+  job_description_text: string;
+  target_role?: string;
+}) {
+  const res = await fetch("http://127.0.0.1:8000/ai/fit_report", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    credentials: "include",
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.detail || `AI error (${res.status})`);
+  }
+
+  return res.json();
+}
+
+export async function deleteJob(jobId: number) {
+  const r = await fetch(`${API_BASE}/api/jobs/${jobId}`, { method: "DELETE" });
+  if (!r.ok) {
+    const t = await r.text();
+    throw new Error(t || "Delete job failed");
+  }
+  return r.json();
+}
+
 export async function analyzeResume(params: {
   resume: File;
   jd_text?: string;

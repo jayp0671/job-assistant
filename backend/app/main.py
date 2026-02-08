@@ -7,8 +7,11 @@ from app.routes.answers import router as answers_router
 from app.routes.jobs import router as jobs_router
 from app.routes.jd import router as jd_router
 from app.routes.jd_playwright import router as jd_pw_router
+from app.routes import ai
 
 app = FastAPI(title="Job Assistant API")
+
+app.include_router(ai.router)
 
 app.include_router(jd_pw_router, prefix="/api/jd", tags=["jd"])
 

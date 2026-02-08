@@ -1,119 +1,100 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
+
+type SubmitArgs = {
+  resume: File;
+  jd_text?: string;
+  jd_url?: string;
+  title?: string;
+  company?: string;
+};
 
 export default function AnalyzeForm({
   onSubmit,
   loading,
 }: {
-  onSubmit: (args: { resume: File; jd_text?: string; jd_url?: string }) => void;
+  onSubmit: (args: SubmitArgs) => Promise<void>;
   loading: boolean;
 }) {
   const [resume, setResume] = useState<File | null>(null);
-  const [mode, setMode] = useState<"PASTE" | "URL">("PASTE");
   const [jdText, setJdText] = useState("");
   const [jdUrl, setJdUrl] = useState("");
+  const [title, setTitle] = useState("");
+  const [company, setCompany] = useState("");
 
-  const canSubmit = useMemo(() => {
-    if (!resume) return false;
-    if (mode === "PASTE") return jdText.trim().length > 30;
-    return jdUrl.trim().startsWith("http");
-  }, [resume, mode, jdText, jdUrl]);
+  const canSubmit = !!resume && (!!jdText.trim() || !!jdUrl.trim()) && !loading;
 
-  const submit = () => {
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!resume) return;
-    onSubmit({
+
+    await onSubmit({
       resume,
-      jd_text: mode === "PASTE" ? jdText : undefined,
-      jd_url: mode === "URL" ? jdUrl : undefined,
+      jd_text: jdText.trim() ? jdText : undefined,
+      jd_url: jdUrl.trim() ? jdUrl : undefined,
+      title: title.trim() ? title : undefined,
+      company: company.trim() ? company : undefined,
     });
   };
 
   return (
-    <div className="rounded-3xl border border-white/10 bg-white/5 p-6 space-y-5">
-      <div>
-        <div className="text-white/70 text-sm mb-2">Resume (PDF)</div>
-        <label className="block">
-          <input
-            type="file"
-            accept="application/pdf"
-            onChange={(e) => setResume(e.target.files?.[0] ?? null)}
-            className="block w-full text-sm text-white/70 file:mr-4 file:rounded-full file:border-0 file:bg-white file:px-4 file:py-2 file:text-black hover:file:bg-white/90"
-          />
-        </label>
-        {resume ? (
-          <div className="mt-2 text-xs text-white/60">
-            Selected: <span className="text-white/80">{resume.name}</span>
-          </div>
-        ) : null}
+    <form onSubmit={submit} className="rounded-3xl border border-white/10 bg-white/5 p-6 space-y-4">
+      <div className="text-white/70 text-sm">Job details (optional, but helps dashboard)</div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <input
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="Job title (e.g., AI Engineer)"
+          className="w-full rounded-2xl bg-black/30 border border-white/10 p-3 text-sm outline-none focus:border-white/30"
+        />
+        <input
+          value={company}
+          onChange={(e) => setCompany(e.target.value)}
+          placeholder="Company (e.g., New York Life)"
+          className="w-full rounded-2xl bg-black/30 border border-white/10 p-3 text-sm outline-none focus:border-white/30"
+        />
       </div>
 
-      <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={() => setMode("PASTE")}
-          className={`px-4 py-2 rounded-full border text-sm transition ${
-            mode === "PASTE"
-              ? "bg-white text-black border-white"
-              : "bg-transparent text-white border-white/20 hover:border-white/50"
-          }`}
-        >
-          Paste JD
-        </button>
-        <button
-          type="button"
-          onClick={() => setMode("URL")}
-          className={`px-4 py-2 rounded-full border text-sm transition ${
-            mode === "URL"
-              ? "bg-white text-black border-white"
-              : "bg-transparent text-white border-white/20 hover:border-white/50"
-          }`}
-        >
-          JD URL
-        </button>
-      </div>
+      <div className="text-white/70 text-sm pt-2">Resume (PDF)</div>
+      <input
+        type="file"
+        accept="application/pdf"
+        onChange={(e) => setResume(e.target.files?.[0] ?? null)}
+        className="block w-full text-sm text-white/70 file:mr-4 file:py-2 file:px-4 file:rounded-full
+                   file:border-0 file:text-sm file:font-semibold file:bg-white file:text-black hover:file:bg-white/90"
+      />
 
-      {mode === "PASTE" ? (
-        <div>
-          <div className="text-white/70 text-sm mb-2">Job description</div>
-          <textarea
-            value={jdText}
-            onChange={(e) => setJdText(e.target.value)}
-            rows={10}
-            className="w-full rounded-2xl bg-black/30 border border-white/10 p-4 text-sm outline-none focus:border-white/30"
-            placeholder="Paste the job description here…"
-          />
-          <div className="mt-2 text-xs text-white/60">
-            Tip: paste responsibilities + requirements for best scoring.
-          </div>
-        </div>
-      ) : (
-        <div>
-          <div className="text-white/70 text-sm mb-2">Job posting URL</div>
-          <input
-            value={jdUrl}
-            onChange={(e) => setJdUrl(e.target.value)}
-            className="w-full rounded-2xl bg-black/30 border border-white/10 p-4 text-sm outline-none focus:border-white/30"
-            placeholder="https://company.com/jobs/…"
-          />
-          <div className="mt-2 text-xs text-white/60">
-            We’ll scrape the posting text (tool-use requirement).
-          </div>
-        </div>
-      )}
+      <div className="text-white/70 text-sm pt-2">Job description</div>
+      <textarea
+        value={jdText}
+        onChange={(e) => setJdText(e.target.value)}
+        placeholder="Paste the job description text here (best for accuracy)."
+        rows={8}
+        className="w-full rounded-2xl bg-black/30 border border-white/10 p-3 text-sm outline-none focus:border-white/30"
+      />
+
+      <input
+        value={jdUrl}
+        onChange={(e) => setJdUrl(e.target.value)}
+        placeholder="Or paste a job posting URL (optional; some sites block scraping)"
+        className="w-full rounded-2xl bg-black/30 border border-white/10 p-3 text-sm outline-none focus:border-white/30"
+      />
 
       <button
-        type="button"
-        onClick={submit}
-        disabled={!canSubmit || loading}
-        className={`w-full px-6 py-3 rounded-2xl font-medium transition ${
-          canSubmit && !loading
-            ? "bg-white text-black hover:bg-white/90"
-            : "bg-white/20 text-white/50 cursor-not-allowed"
+        type="submit"
+        disabled={!canSubmit}
+        className={`w-full px-5 py-3 rounded-2xl font-medium transition ${
+          canSubmit ? "bg-white text-black hover:bg-white/90" : "bg-white/20 text-white/50 cursor-not-allowed"
         }`}
       >
-        {loading ? "Analyzing…" : "Analyze Resume →"}
+        {loading ? "Analyzing…" : "Analyze"}
       </button>
-    </div>
+
+      <div className="text-xs text-white/50">
+        Tip: For your submission demo, paste JD text for the most reliable score. URL scraping is best-effort.
+      </div>
+    </form>
   );
 }
